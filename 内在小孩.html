@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>内在小孩疗愈测试</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 1. 引入 React 和 ReactDOM (核心依赖) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- 2. 引入 Prop-types (Recharts 的必要依赖，缺少它会导致报错) -->
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    
+    <!-- 3. 引入 Recharts 图表库 -->
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+    
+    <!-- 4. 引入 Babel 用于解析 JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* 自定义动画 */
+        @keyframes spin-slow-reverse {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(-360deg); }
+        }
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+        @keyframes fade-in-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-spin-slow-reverse {
+            animation: spin-slow-reverse 8s linear infinite;
+        }
+        .animate-pulse-slow {
+            animation: pulse-slow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        .animate-fade-in-up {
+            animation: fade-in-up 0.5s ease-out forwards;
+        }
+        body {
+            background-color: #FDFBF7;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } = Recharts;
+
+        // --- SVG 图标组件 (替换 lucide-react) ---
+        const IconSparkles = ({ size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+        );
+        const IconChevronRight = ({ size = 24 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        );
+        const IconLock = ({ size = 16, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        );
+        const IconLeaf = ({ size = 16, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.77 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        );
+        const IconRefreshCw = ({ size = 16 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        );
+
+        // --- 数据配置 ---
+        const ARCHETYPES = {
+            defensive: {
+                id: 'defensive',
+                name: '戒备小孩',
+                emoji: "🙅",
+                bgColor: "bg-slate-100",
+                color: '#607d8b',
+                keywords: ['多疑', '防御心强', '预设敌意', '独立'],
+                cause: '在你的童年早期，周围的环境可能充满了不可预测性或评判。或许你曾交付信任却遭受背叛，或是在表达脆弱时受到了伤害。为了生存，你的潜意识构建了一座堡垒，决定“如果我不依赖任何人，我就不会受伤”。这种警觉曾是你最忠诚的卫士，但现在，它可能让你在渴望靠近时，本能地推开别人。',
+                healingGuides: [
+                    { title: '信任微实验', content: '不需要立刻敞开心扉。尝试在一件极小的事情上信任他人（比如让同事帮你带杯咖啡），观察结果，积累“安全”的体验。' },
+                    { title: '识别防御按钮', content: '当你感到想攻击或逃离时，停下来问自己：“我现在是真的处于危险中，还是过去的记忆在报警？”' },
+                    { title: '与恐惧对话', content: '告诉内心的卫士：“谢谢你一直保护我，但现在我已经长大了，有能力处理这种局面，你可以休息一下了。”' }
+                ]
+            },
+            love_deprived: {
+                id: 'love_deprived',
+                name: '缺爱小孩',
+                emoji: "🥺",
+                bgColor: "bg-rose-50",
+                color: '#f43f5e',
+                keywords: ['过度依赖', '情绪黑洞', '患得患失', '渴望融合'],
+                cause: '你的情感需求在成长关键期可能被长期忽视或不稳定回应。这种“情感饥饿”让你在成年后无意识地寻找“理想父母”，试图通过伴侣或朋友来填补内心的空洞。你可能觉得只有不断被确认、被关注，自己才是存在的、值得被爱的。这种追逐让你精疲力竭，也容易让关系变得沉重。',
+                healingGuides: [
+                    { title: '自我再抚育', content: '当感到孤独时，不仅是向外求救，而是想象成年的自己抱住幼小的自己，说：“我在呢，我爱你，我会一直陪着你。”' },
+                    { title: '建立独处仪式', content: '每天留出20分钟高质量独处时间（阅读、泡澡），练习“由于自己在一起而感到充实”，而不是“因为没人陪而感到孤独”。' },
+                    { title: '肯定日记', content: '不再等待外界的夸奖。每天睡前记录三件自己做得好的小事，学会做自己的啦啦队。' }
+                ]
+            },
+            rebellious: {
+                id: 'rebellious',
+                name: '叛逆小孩',
+                emoji: "😈",
+                bgColor: "bg-purple-50",
+                color: '#7e22ce',
+                keywords: ['对抗权威', '宁为玉碎', '自我破坏', '硬骨头'],
+                cause: '也许你成长于一个控制欲极强或过度压抑的环境，你的意志曾被反复打压。为了确认“我是我自己的主人”，你学会了通过“说不”来确立边界。这种对抗成了你的条件反射，即便面对善意的建议，你也会本能地反抗。你用带刺的外壳保护着那个渴望被尊重、渴望自由呼吸的灵魂。',
+                healingGuides: [
+                    { title: '区分顺从与合作', content: '接受别人的建议不代表你“输了”或“被控制”。真正的强大是：我有能力拒绝，但我也有自由选择接受好的建议。' },
+                    { title: '暂停三秒', content: '在想说“不”或发火之前，深呼吸三秒。问自己：“这是我真正想要的反应，还是为了反抗而反抗？”' },
+                    { title: '建设性表达', content: '练习用“我希望...”代替“我不许...”，将对抗的能量转化为创造和改变现状的动力。' }
+                ]
+            },
+            people_pleasing: {
+                id: 'people_pleasing',
+                name: '讨好小孩',
+                emoji: "🙇",
+                bgColor: "bg-orange-50",
+                color: '#f97316',
+                keywords: ['甚至卑微', '害怕冲突', '忽视自我', '变色龙'],
+                cause: '在你的原生家庭脚本中，“爱”可能是有条件的——只有当你乖巧、顺从、满足父母期待时，你才是“好孩子”。你学会了通过抹杀自己的需求来换取关系的和谐与安全。你对他人的情绪极度敏感，却往往对自己内心的呐喊视而不见。你害怕一旦停止付出，就会被抛弃。',
+                healingGuides: [
+                    { title: '练习“令人失望”', content: '从小事开始拒绝（例如拒绝不想去的聚餐）。你会发现，即使你让别人失望了一次，天也不会塌下来，关系依然存在。' },
+                    { title: '建立心理围栏', content: '分清“谁的责任”。别人的情绪是别人的课题，不需要你来负责解决或安抚。' },
+                    { title: '寻找真实需求', content: '每天问自己三次：“我现在想要什么？什么能让我舒服？”优先满足自己一个需求。' }
+                ]
+            },
+            lonely: {
+                id: 'lonely',
+                name: '孤独小孩',
+                emoji: "😶‍🌫️",
+                bgColor: "bg-slate-50",
+                color: '#475569',
+                keywords: ['疏离感', '旁观者', '内心丰富', '社交游离'],
+                cause: '可能在很早的时候，你就觉得自己与周遭格格不入，或者你的独特性没有被接纳。你退回到了内心构筑的安全岛屿中，那里丰富而安全，但也将你与真实世界的连接切断了。你习惯了做人群中的隐形人，既渴望被理解，又恐惧被看穿后的失望。孤独不仅是你的铠甲，也成了你的牢笼。',
+                healingGuides: [
+                    { title: '哪怕一个连接', content: '不需要成为社交达人。尝试在生活中建立一个真实的深度连接，无论是一个朋友、一个社群，甚至是一个固定的笔友。' },
+                    { title: '表达感受', content: '试着向他人分享你内心的想法。你会惊讶地发现，世界上其实有很多人和你有着相似的频率。' },
+                    { title: '参与真实世界', content: '多做一些身体力行的事（园艺、运动、手工），让身体先于精神融入这个世界。' }
+                ]
+            },
+            immature: {
+                id: 'immature',
+                name: '长不大小孩',
+                emoji: "👶",
+                bgColor: "bg-yellow-50",
+                color: '#eab308',
+                keywords: ['彼得潘综合征', '逃避责任', '幻想思维', '被动'],
+                cause: '或许你被过度保护，失去了独立探索世界的机会；又或许成年人的世界对你来说太残酷，让你拒绝长大。你潜意识里希望保留孩子的特权：被照顾、被原谅、不用做决定。但这种滞留让你在面对人生的风浪时感到无力和恐慌，你其实拥有成人的力量，只是还没有从沉睡中唤醒它。',
+                healingGuides: [
+                    { title: '承担微小责任', content: '从负责这一周的早餐、整理自己的账单开始。每完成一件小事，告诉自己：“看，我可以搞定。”' },
+                    { title: '停止寻找拯救者', content: '当遇到困难想找人帮忙时，先停下来，尝试自己思考三个解决方案，哪怕不完美。' },
+                    { title: '制定成长计划', content: '为自己设定一个长期的目标，并分解成具体的步骤。享受通过努力获得成果的这种“成年人的快乐”。' }
+                ]
+            }
+        };
+
+        // --- 完整题库 (60题) ---
+        const QUESTIONS_SOURCE = [
+            // 戒备小孩
+            { text: "我很难完全信任身边的人，总觉得他们会伤害我。", type: 'defensive' },
+            { text: "在人际交往中，我习惯先观察，保持安全距离。", type: 'defensive' },
+            { text: "如果有人对我太好，我会怀疑他们别有用心。", type: 'defensive' },
+            { text: "我经常感觉到周围环境充满了威胁。", type: 'defensive' },
+            { text: "我倾向于把事情往坏处想，以避免失望。", type: 'defensive' },
+            { text: "展示脆弱对我来说是非常危险的事情。", type: 'defensive' },
+            { text: "我很难原谅别人的过错，容易记仇。", type: 'defensive' },
+            { text: "我经常觉得在这个世界上是孤立无援的。", type: 'defensive' },
+            { text: "对于别人的批评，我的第一反应是反击或防御。", type: 'defensive' },
+            { text: "我宁愿独处也不愿冒被拒绝的风险。", type: 'defensive' },
+
+            // 缺爱小孩
+            { text: "我经常感到内心空虚，需要别人的关注来填补。", type: 'love_deprived' },
+            { text: "我很在意别人对我的看法，渴望得到肯定。", type: 'love_deprived' },
+            { text: "在亲密关系中，我非常粘人，害怕被抛弃。", type: 'love_deprived' },
+            { text: "如果伴侣没有及时回复消息，我会非常焦虑。", type: 'love_deprived' },
+            { text: "我经常觉得自己不够好，不配被爱。", type: 'love_deprived' },
+            { text: "我会为了维持关系而过度付出。", type: 'love_deprived' },
+            { text: "看到别人关系亲密，我会感到强烈的嫉妒或失落。", type: 'love_deprived' },
+            { text: "我很难忍受一个人的时光。", type: 'love_deprived' },
+            { text: "我经常通过取悦别人来换取哪怕一点点爱。", type: 'love_deprived' },
+            { text: "即便对方对我不好，我也很难离开这段关系。", type: 'love_deprived' },
+
+            // 叛逆小孩
+            { text: "我讨厌被别人控制或告诉我该做什么。", type: 'rebellious' },
+            { text: "有时候我会故意唱反调，即使我知道对方是对的。", type: 'rebellious' },
+            { text: "我很难遵守规则，总想打破常规。", type: 'rebellious' },
+            { text: "如果感到被压迫，我会爆发强烈的情绪。", type: 'rebellious' },
+            { text: "我有时会做一些伤害自己的事，只为了证明我有支配权。", type: 'rebellious' },
+            { text: "对于权威人物，我本能地感到反感。", type: 'rebellious' },
+            { text: "我宁愿失败，也不愿按别人的方式成功。", type: 'rebellious' },
+            { text: "我经常因为冲动而把事情搞砸。", type: 'rebellious' },
+            { text: "我认为只有完全独立不依赖任何人才是安全的。", type: 'rebellious' },
+            { text: "我很难承认自己的错误，那会让我觉得软弱。", type: 'rebellious' },
+
+            // 讨好小孩
+            { text: "我很难拒绝别人的请求，即使自己很为难。", type: 'people_pleasing' },
+            { text: "我经常担心自己的言行会让别人生气。", type: 'people_pleasing' },
+            { text: "在集体中，我总是充当调解员或老好人的角色。", type: 'people_pleasing' },
+            { text: "我习惯压抑自己的真实需求来满足他人。", type: 'people_pleasing' },
+            { text: "如果发生冲突，我会第一时间认为是我的错。", type: 'people_pleasing' },
+            { text: "我非常敏锐地能察觉到别人的情绪变化。", type: 'people_pleasing' },
+            { text: "表达真实的负面情绪（如愤怒）对我来说很难。", type: 'people_pleasing' },
+            { text: "我常常觉得为自己活是一种自私。", type: 'people_pleasing' },
+            { text: "得到别人的认可比我自己的感受更重要。", type: 'people_pleasing' },
+            { text: "为了不让别人失望，我经常过度承诺。", type: 'people_pleasing' },
+
+            // 孤独小孩
+            { text: "我经常觉得我和周围的人格格不入。", type: 'lonely' },
+            { text: "我不习惯分享心事，习惯自己消化。", type: 'lonely' },
+            { text: "在热闹的人群中，我反而感到更加孤独。", type: 'lonely' },
+            { text: "我习惯与人保持情感上的疏离感。", type: 'lonely' },
+            { text: "很多人觉得我神秘，难以捉摸。", type: 'lonely' },
+            { text: "我经常沉浸在自己的幻想世界里。", type: 'lonely' },
+            { text: "建立深度的链接让我感到不自在。", type: 'lonely' },
+            { text: "我常常觉得自己是这个世界的旁观者。", type: 'lonely' },
+            { text: "遇到困难时，我很少主动寻求帮助。", type: 'lonely' },
+            { text: "我不期待别人能真正理解我。", type: 'lonely' },
+
+            // 长不大小孩
+            { text: "做重大决定时，我总是希望能有人帮我拿主意。", type: 'immature' },
+            { text: "我抗压能力较弱，遇到挫折容易想逃避。", type: 'immature' },
+            { text: "我经常怀念无忧无虑的童年时光。", type: 'immature' },
+            { text: "处理复杂的人际关系让我感到头疼和无助。", type: 'immature' },
+            { text: "我希望能一直被照顾，不用承担成年人的责任。", type: 'immature' },
+            { text: "有时候我的情绪反应像个孩子一样直接。", type: 'immature' },
+            { text: "由于单纯，我经常容易相信别人而吃亏。", type: 'immature' },
+            { text: "我缺乏长期的规划，比较随遇而安。", type: 'immature' },
+            { text: "遇到困难，我第一反应是找“靠山”或父母。", type: 'immature' },
+            { text: "别人常评价我天真、单纯或幼稚。", type: 'immature' }
+        ];
+
+        const shuffleArray = (array) => {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        };
+
+        function InnerChildApp() {
+            const [gameState, setGameState] = useState('welcome');
+            const [questions, setQuestions] = useState([]);
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [answers, setAnswers] = useState({});
+            const [result, setResult] = useState(null);
+
+            useEffect(() => {
+                setQuestions(shuffleArray(QUESTIONS_SOURCE));
+            }, []);
+
+            const handleStart = () => {
+                setGameState('test');
+                window.scrollTo(0, 0);
+            };
+
+            const handleAnswer = (score) => {
+                setAnswers(prev => ({ ...prev, [currentQIndex]: score }));
+                if (currentQIndex < questions.length - 1) {
+                    setTimeout(() => {
+                        setCurrentQIndex(prev => prev + 1);
+                    }, 200);
+                } else {
+                    calculateResult();
+                }
+            };
+
+            const calculateResult = () => {
+                setGameState('calculating');
+                setTimeout(() => {
+                    const scores = {
+                        defensive: 0, love_deprived: 0, rebellious: 0,
+                        people_pleasing: 0, lonely: 0, immature: 0
+                    };
+                    questions.forEach((q, index) => {
+                        const score = answers[index] || 0;
+                        if (scores[q.type] !== undefined) scores[q.type] += score;
+                    });
+                    let maxScore = -1;
+                    let primaryType = 'defensive';
+                    Object.entries(scores).forEach(([type, score]) => {
+                        if (score > maxScore) {
+                            maxScore = score;
+                            primaryType = type;
+                        }
+                    });
+                    const radarData = Object.keys(ARCHETYPES).map(key => ({
+                        subject: ARCHETYPES[key].name.replace('小孩', ''),
+                        A: scores[key],
+                        fullMark: 50,
+                    }));
+                    setResult({ primaryType: ARCHETYPES[primaryType], scores, radarData });
+                    setGameState('result');
+                }, 2500);
+            };
+
+            return (
+                <div className="w-full max-w-md mx-auto min-h-screen shadow-xl bg-white relative overflow-hidden flex flex-col">
+                    <div className="h-2 bg-gradient-to-r from-pink-300 via-purple-300 to-indigo-300 w-full shrink-0" />
+                    <main className="flex-1 p-6 flex flex-col relative z-10">
+                        {gameState === 'welcome' && (
+                            <div className="flex-1 flex flex-col justify-center items-center text-center space-y-8 animate-fade-in-up">
+                                <div className="space-y-2">
+                                    <span className="text-rose-500 font-medium tracking-widest text-sm uppercase">Inner Child Test</span>
+                                    <h1 className="text-3xl font-bold text-slate-800">你的内在小孩<br/>是什么模样？</h1>
+                                    <p className="text-slate-500 text-sm px-8">每一种性格背后，都藏着一个未被疗愈的童年。</p>
+                                </div>
+                                <div className="relative w-48 h-48 bg-rose-50 rounded-full flex items-center justify-center animate-pulse-slow">
+                                    <IconSparkles size={64} className="text-rose-400 opacity-80" />
+                                    <div className="absolute inset-0 border-4 border-rose-100 rounded-full animate-spin-slow-reverse border-t-transparent" />
+                                </div>
+                                <div className="space-y-4 w-full">
+                                    <div className="bg-slate-50 p-4 rounded-xl text-xs text-left text-slate-600 space-y-2 border border-slate-100">
+                                        <p>✨ 包含 60 道专业心理测评题</p>
+                                        <p>🎁 独家“盲盒式”结果揭晓</p>
+                                        <p>📊 生成六维人格雷达图</p>
+                                        <p>🛡️ 获取定制化疗愈行动指南</p>
+                                    </div>
+                                    <button onClick={handleStart} className="w-full py-4 bg-slate-900 text-white rounded-full font-bold shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 hover:bg-slate-800">
+                                        开启探索之旅 <IconChevronRight size={18} />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {gameState === 'test' && (
+                            <div className="flex-1 flex flex-col">
+                                <div className="mb-8">
+                                    <div className="flex justify-between text-xs text-slate-400 mb-2">
+                                        <span>进度</span>
+                                        <span>{currentQIndex + 1} / {questions.length}</span>
+                                    </div>
+                                    <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                                        <div className="h-full bg-rose-400 transition-all duration-300 ease-out" style={{ width: `${((currentQIndex + 1) / questions.length) * 100}%` }} />
+                                    </div>
+                                </div>
+                                <div className="flex-1 flex flex-col justify-center">
+                                    <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 min-h-[200px] flex items-center justify-center mb-8">
+                                        <h2 className="text-xl font-medium text-center leading-relaxed">{questions[currentQIndex]?.text}</h2>
+                                    </div>
+                                    <div className="space-y-3">
+                                        {[{ val: 1, label: '完全不符合' }, { val: 2, label: '不太符合' }, { val: 3, label: '一般' }, { val: 4, label: '比较符合' }, { val: 5, label: '完全符合' }].map((opt) => (
+                                            <button key={opt.val} onClick={() => handleAnswer(opt.val)} className="w-full py-4 rounded-xl text-sm transition-all active:scale-98 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:shadow-md">
+                                                {opt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {gameState === 'calculating' && (
+                            <div className="flex-1 flex flex-col justify-center items-center text-center space-y-8">
+                                <div className="animate-bounce">
+                                    <div className="w-32 h-32 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl shadow-2xl flex items-center justify-center relative overflow-hidden">
+                                        <span className="text-4xl">?</span>
+                                        <div className="absolute inset-0 bg-white opacity-20 animate-pulse" />
+                                        <div className="absolute top-0 bottom-0 left-1/2 w-4 bg-yellow-400 opacity-50 -translate-x-1/2" />
+                                        <div className="absolute left-0 right-0 top-1/2 h-4 bg-yellow-400 opacity-50 -translate-y-1/2" />
+                                    </div>
+                                </div>
+                                <div>
+                                    <h3 className="text-xl font-bold mb-2">正在打开你的心灵盲盒...</h3>
+                                    <p className="text-slate-500 text-sm">深呼吸，准备遇见那个被遗忘的自己</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {gameState === 'result' && result && (
+                            <div className="animate-fade-in-up pb-8">
+                                <div className="bg-gradient-to-br from-white to-slate-50 rounded-2xl p-6 text-center border-4 border-white shadow-xl mb-6 relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 p-2 opacity-50">
+                                        <div className="bg-yellow-400 text-[10px] px-2 py-1 rounded-full font-bold text-white shadow">SSR级隐藏款</div>
+                                    </div>
+                                    <div className="mb-4 flex justify-center py-4">
+                                        <div className={`w-40 h-40 ${result.primaryType.bgColor} rounded-full flex items-center justify-center shadow-inner border-4 border-white ring-2 ring-slate-100`}>
+                                            <span className="text-[80px] filter drop-shadow-lg leading-none select-none transform hover:scale-110 transition-transform cursor-default">{result.primaryType.emoji}</span>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <p className="text-slate-500 text-xs tracking-widest uppercase">Your Inner Child</p>
+                                        <h2 className="text-2xl font-bold text-slate-900">{result.primaryType.name}</h2>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-6">
+                                    <h3 className="text-sm font-bold text-slate-700 mb-4 border-l-4 border-rose-400 pl-2">能量分布雷达</h3>
+                                    <div className="h-64 w-full">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <RadarChart cx="50%" cy="50%" outerRadius="70%" data={result.radarData}>
+                                                <PolarGrid stroke="#e2e8f0" />
+                                                <PolarAngleAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 10 }} />
+                                                <PolarRadiusAxis angle={30} domain={[0, 50]} tick={false} axisLine={false} />
+                                                <Radar name="Score" dataKey="A" stroke={result.primaryType.color} strokeWidth={2} fill={result.primaryType.color} fillOpacity={0.4} />
+                                            </RadarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-6">
+                                    <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                                        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                                            <IconLock size={16} className="text-slate-400"/> 深度溯源：为什么是TA？
+                                        </h3>
+                                        <p className="text-sm text-slate-600 leading-relaxed text-justify">{result.primaryType.cause}</p>
+                                        <div className="mt-4 flex flex-wrap gap-2">
+                                            {result.primaryType.keywords.map(kw => (
+                                                <span key={kw} className="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded-md">#{kw}</span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-5 rounded-2xl border border-green-100">
+                                        <h3 className="text-sm font-bold text-emerald-800 mb-4 flex items-center gap-2">
+                                            <IconLeaf size={16} className="text-emerald-500"/> 专属疗愈处方
+                                        </h3>
+                                        <div className="space-y-4">
+                                            {result.primaryType.healingGuides.map((guide, idx) => (
+                                                <div key={idx} className="bg-white/80 p-4 rounded-xl shadow-sm">
+                                                    <div className="flex items-center gap-2 mb-2">
+                                                        <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs font-bold">{idx + 1}</div>
+                                                        <h4 className="text-sm font-bold text-emerald-900">{guide.title}</h4>
+                                                    </div>
+                                                    <p className="text-xs text-slate-600 leading-relaxed pl-7">{guide.content}</p>
+                                                </div>
+                                            ))}
+                                            <div className="mt-4 pt-4 border-t border-emerald-100 text-center">
+                                                <p className="text-xs text-emerald-600 italic">"看见即是疗愈的开始。愿你温柔地拥抱内心的{result.primaryType.name}。"</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="mt-8 space-y-3">
+                                    <button onClick={() => window.print()} className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold shadow-lg text-sm hover:bg-slate-800">
+                                        保存我的检测报告
+                                    </button>
+                                    <button onClick={() => {
+                                        setGameState('welcome');
+                                        setCurrentQIndex(0);
+                                        setAnswers({});
+                                        setResult(null);
+                                    }} className="w-full py-3 bg-white text-slate-600 border border-slate-200 rounded-xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-slate-50">
+                                        <IconRefreshCw size={16} /> 重新测试
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+                    <footer className="p-4 text-center text-xs text-slate-400 z-10 bg-[#FDFBF7] shrink-0">
+                        © 小红书-心灵栖息树原创 侵权必究
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<InnerChildApp />);
+    </script>
+</body>
+</html>
